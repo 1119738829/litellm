@@ -10,6 +10,7 @@ import { useLatestReleaseInfo } from "@/app/(dashboard)/hooks/latestRelease/useL
 import { markAnnouncementRead, useAnnouncementRead } from "@/app/(dashboard)/hooks/useAnnouncementRead";
 import { getProxyBaseUrl } from "@/components/networking";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useWorker } from "@/hooks/useWorker";
 import { backgroundFetchClient } from "@/lib/http/api";
@@ -26,35 +27,29 @@ export function useWrappedAnnouncement() {
   return useContext(WrappedContext);
 }
 
-export function WrappedButton() {
+export function WrappedHomeCallout() {
   const announcement = useWrappedAnnouncement();
-  const { t } = useTranslation();
-  if (!announcement) return null;
-  return (
-    <Button variant="outline" onClick={announcement.open}>
-      {t("usage.wrapped.open")}
-    </Button>
-  );
+  return announcement ? <WrappedHomeAnnouncement announcement={announcement} /> : null;
 }
 
-export function WrappedBanner() {
-  const announcement = useWrappedAnnouncement();
-  return announcement ? <ReadyWrappedBanner announcement={announcement} /> : null;
-}
-
-function ReadyWrappedBanner({ announcement }: { announcement: WrappedAnnouncement }) {
+function WrappedHomeAnnouncement({ announcement }: { announcement: WrappedAnnouncement }) {
   const { t } = useTranslation();
   const read = useAnnouncementRead(announcement.readKey);
-  if (read) return null;
+  if (read) {
+    return (
+      <div>
+        <Button size="sm" variant="outline" onClick={announcement.open}>
+          {t("usage.wrapped.open")}
+        </Button>
+      </div>
+    );
+  }
 
   const title = t("usage.wrapped.announcement", { year: announcement.year });
   return (
-    <section
-      aria-label={title}
-      className="flex flex-col gap-4 rounded-lg border border-l-2 border-l-blue-500 bg-card p-5 text-card-foreground sm:flex-row sm:items-center sm:justify-between"
-    >
+    <Card role="region" aria-label={title} className="gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-blue-50 dark:bg-blue-100">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted">
           <Image src={monogram} alt="" width={32} height={32} unoptimized />
         </span>
         <div>
@@ -68,7 +63,7 @@ function ReadyWrappedBanner({ announcement }: { announcement: WrappedAnnouncemen
           {t("usage.wrapped.banner.dismiss")}
         </Button>
       </div>
-    </section>
+    </Card>
   );
 }
 

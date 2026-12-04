@@ -6,6 +6,7 @@ import type { DailyActivityAggregatedResponse } from "@/components/UsagePage/dai
 import { EMPTY_DAILY_ACTIVITY_METADATA } from "@/components/UsagePage/dailyActivityApi";
 import { all_admin_roles } from "@/utils/roles";
 import { LiteAdminFrame } from "@/components/liteadmin/LiteAdmin";
+import { WrappedProvider } from "@/components/Wrapped/Wrapped";
 import HomePage from "./HomePage";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -143,6 +144,41 @@ describe("HomePage", () => {
     auth.isViewOnly = true;
     renderHome();
     expect(screen.queryByRole("link", { name: /create new virtual key/i })).not.toBeInTheDocument();
+  });
+
+  it("opens Wrapped from Home and shows an unavailable message if the summary request fails", async () => {
+    const user = userEvent.setup();
+    const wrapped = vi.fn(() => Response.json({ detail: "Unavailable" }, { status: 503 }));
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
+      switch (new URL(requestUrl(input), window.location.origin).pathname) {
+        case "/management/v1/users/me":
+          return Promise.resolve(Response.json({ user_id: "wrapped-admin", user_role: "proxy_admin" }));
+        case "/health/readiness/details":
+          return Promise.resolve(Response.json({ db: "connected", litellm_version: "1.104.0" }));
+        case "/get/latest_release_info":
+          return Promise.resolve(Response.json(null));
+        case "/wrapped/summary":
+          return Promise.resolve(wrapped());
+        default:
+          return fakeFetch(input);
+      }
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <WrappedProvider accessToken={auth.accessToken}>
+          <HomePage />
+        </WrappedProvider>
+      </QueryClientProvider>,
+    );
+
+    const announcement = await screen.findByRole("region", { name: /see your \d+ wrapped/i });
+    expect(wrapped).not.toHaveBeenCalled();
+    await user.click(within(announcement).getByRole("button", { name: "Open Wrapped" }));
+    const dialog = await screen.findByRole("dialog", { name: /your gateway’s \d+, wrapped/i });
+    expect(await within(dialog).findByText("Recap unavailable")).toBeInTheDocument();
+    expect(wrapped).toHaveBeenCalledOnce();
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("button", { name: "LiteLLM Wrapped" })).toBeEnabled();
   });
 
   it("keeps Home focused on usage without an embedded Aria composer", async () => {

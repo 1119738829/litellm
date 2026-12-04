@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NotificationsBellView } from "@/components/Navbar/NotificationsBell/NotificationsBell";
 import { renderWithProviders, screen, testQueryClient, waitFor, within } from "../../../tests/test-utils";
-import { WrappedBanner, WrappedButton, WrappedProvider, type WrappedStatus } from "./Wrapped";
+import { WrappedHomeCallout, WrappedProvider, type WrappedStatus } from "./Wrapped";
 import type { WrappedSummary } from "./WrappedDialog";
 
 const summary: WrappedSummary = {
@@ -48,8 +48,7 @@ function dashboard() {
   return (
     <WrappedProvider accessToken="<API_KEY>">
       <NotificationsBellView currentVersion={undefined} latestRelease={undefined} />
-      <WrappedButton />
-      <WrappedBanner />
+      <WrappedHomeCallout />
     </WrappedProvider>
   );
 }
@@ -122,7 +121,7 @@ describe("LiteLLM Wrapped", () => {
     expect(await screen.findByText("Installed v1.104.0")).toBeInTheDocument();
   });
 
-  it("opens the recap from the Usage banner and clears the bell's Wrapped unread state", async () => {
+  it("opens the recap from the Home announcement and clears the bell's Wrapped unread state", async () => {
     proxy();
     const user = userEvent.setup();
     renderWithProviders(dashboard());
@@ -137,7 +136,7 @@ describe("LiteLLM Wrapped", () => {
     expect(screen.getByRole("button", { name: "LiteLLM Wrapped" })).toBeEnabled();
   });
 
-  it("dismisses the Usage banner without opening the recap and remembers it for that version", async () => {
+  it("dismisses the Home announcement without opening the recap and remembers it for that version", async () => {
     proxy();
     const user = userEvent.setup();
     const first = renderWithProviders(dashboard());
@@ -151,8 +150,11 @@ describe("LiteLLM Wrapped", () => {
 
     testQueryClient.clear();
     const second = renderWithProviders(dashboard());
-    expect(await screen.findByRole("button", { name: "LiteLLM Wrapped" })).toBeEnabled();
+    const reopen = await screen.findByRole("button", { name: "LiteLLM Wrapped" });
+    expect(reopen).toBeEnabled();
     expect(screen.queryByRole("region", { name: announcementName })).not.toBeInTheDocument();
+    await user.click(reopen);
+    expect(await screen.findByRole("dialog", { name: dialogName })).toBeInTheDocument();
     second.unmount();
 
     testQueryClient.clear();
@@ -167,6 +169,7 @@ describe("LiteLLM Wrapped", () => {
 
     await waitFor(() => expect(currentUser).toHaveBeenCalledOnce());
     expect(screen.queryByRole("button", { name: "LiteLLM Wrapped" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open Wrapped" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: announcementName })).not.toBeInTheDocument();
     expect(wrapped).not.toHaveBeenCalled();
   });
@@ -191,7 +194,7 @@ describe("LiteLLM Wrapped", () => {
     const user = userEvent.setup();
     renderWithProviders(dashboard());
 
-    await user.click(await screen.findByRole("button", { name: "LiteLLM Wrapped" }));
+    await user.click(await screen.findByRole("button", { name: "Open Wrapped" }));
     const dialog = await screen.findByRole("dialog", { name: dialogName });
     expect(await within(dialog).findByText("No usage recorded for this year yet.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Download PNG" })).not.toBeInTheDocument();
@@ -202,7 +205,7 @@ describe("LiteLLM Wrapped", () => {
     const user = userEvent.setup();
     renderWithProviders(dashboard());
 
-    await user.click(await screen.findByRole("button", { name: "LiteLLM Wrapped" }));
+    await user.click(await screen.findByRole("button", { name: "Open Wrapped" }));
     expect(await screen.findByText("Recap unavailable")).toBeInTheDocument();
   });
 
@@ -213,7 +216,7 @@ describe("LiteLLM Wrapped", () => {
     const { wrapped } = proxy({ usage: { status: "preparing" } });
     renderWithProviders(dashboard());
 
-    await user.click(await screen.findByRole("button", { name: "LiteLLM Wrapped" }));
+    await user.click(await screen.findByRole("button", { name: "Open Wrapped" }));
     const dialog = await screen.findByRole("dialog", { name: dialogName });
     expect(within(dialog).getByText("Preparing your recap")).toBeInTheDocument();
     await waitFor(() => expect(wrapped).toHaveBeenCalledOnce());
